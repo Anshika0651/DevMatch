@@ -1,5 +1,13 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Local setup
+
+1. Copy `.env.example` to `.env.local` and fill in the GitHub OAuth credentials for the `http://localhost:3000` callback, a long random `NEXTAUTH_SECRET`, and your MongoDB Atlas connection string. Keep `.env.local` private.
+2. Install dependencies with `npm install`.
+3. Start the app with `npm run dev` and open [http://localhost:3000](http://localhost:3000).
+
+Sign in with GitHub to sync your developer profile. MongoDB and GitHub OAuth credentials are required at runtime; the production build does not connect to MongoDB.
+
 ## Getting Started
 
 First, run the development server:

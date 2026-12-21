@@ -9,8 +9,8 @@ export const authOptions = {
   ],
   callbacks: {
     async session({ session, token }: any) {
-      session.accessToken = token.accessToken
       session.user.username = token.username
+      session.user.image = token.picture
       return session
     },
     async jwt({ token, account, profile }: any) {
