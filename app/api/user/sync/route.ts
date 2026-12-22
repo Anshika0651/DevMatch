@@ -34,18 +34,22 @@ export async function POST(req: Request) {
       String(token.accessToken)
     )
 
+    const { reposSyncOk, ...profileData } = data
+    const update = reposSyncOk
+      ? profileData
+      : Object.fromEntries(Object.entries(profileData).filter(([key]) => !["topLanguages", "topRepos", "totalStars", "lastPushDate"].includes(key)))
     await User.findOneAndUpdate(
       { githubId: data.githubId },
-      { ...data, lastActive: new Date() },
+      { ...update, lastActive: new Date() },
       { upsert: true, returnDocument: "after" }
     )
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error(
-      "SYNC ERROR:",
-      error instanceof Error ? `${error.name}: ${error.message}` : error
-    )
+    console.error("POST /api/user/sync failed")
+    if (error instanceof Error && (error.message.startsWith("GitHub API") || error.message.startsWith("GitHub profile"))) {
+      return NextResponse.json({ error: "GitHub sync failed", details: error.message }, { status: 502 })
+    }
     return dbErrorResponse(error)
   }
 }

@@ -7,6 +7,7 @@ import { signIn, signOut, useSession } from "next-auth/react"
 const AUTH_LINKS = [
   { label: "Dashboard", href: "/dashboard" },
   { label: "Browse", href: "/browse" },
+  { label: "Connections", href: "/connections" },
 ]
 
 const PUBLIC_LINKS = [

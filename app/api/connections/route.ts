@@ -5,6 +5,7 @@ import User from "@/models/User"
 import Connection from "@/models/Connection"
 import { dbErrorResponse } from "@/lib/dbError"
 import { NextResponse } from "next/server"
+import mongoose from "mongoose"
 
 export async function GET() {
   try {
@@ -36,7 +37,16 @@ export async function GET() {
     .sort({ createdAt: -1 })
     .lean()
 
-  return NextResponse.json(connections)
+  const withPeer = connections.map((c: any) => ({
+    ...c,
+    other: c.from?._id?.toString() === currentUser._id.toString() ? c.to : c.from,
+  }))
+  return NextResponse.json({
+    incoming: withPeer.filter((c: any) => c.to?._id?.toString() === currentUser._id.toString() && c.status === "pending"),
+    outgoing: withPeer.filter((c: any) => c.from?._id?.toString() === currentUser._id.toString() && c.status === "pending"),
+    accepted: withPeer.filter((c: any) => c.status === "accepted"),
+    all: withPeer,
+  })
   } catch (error) {
     console.error("GET /api/connections failed")
     return dbErrorResponse(error)
@@ -59,9 +69,13 @@ export async function POST(req: Request) {
 
   const body: unknown = await req.json().catch(() => null)
   const toUserId = body && typeof body === "object" && "toUserId" in body ? (body as { toUserId?: unknown }).toUserId : null
+  const message = body && typeof body === "object" && "message" in body ? (body as { message?: unknown }).message : undefined
 
-  if (typeof toUserId !== "string" || !toUserId) {
+  if (typeof toUserId !== "string" || !mongoose.isValidObjectId(toUserId)) {
     return NextResponse.json({ error: "Missing toUserId" }, { status: 400 })
+  }
+  if (message !== undefined && (typeof message !== "string" || message.length > 500)) {
+    return NextResponse.json({ error: "Message must be 500 characters or fewer" }, { status: 400 })
   }
 
   const currentUser = await User.findOne({
@@ -84,6 +98,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Target user not found" }, { status: 404 })
   }
 
+  const pairKey = [currentUser._id.toString(), toUserId].sort().join(":")
+
   const existing = await Connection.findOne({
     $or: [
       { from: currentUser._id, to: toUserId },
@@ -92,6 +108,15 @@ export async function POST(req: Request) {
   })
 
   if (existing) {
+    if (existing.status === "declined") {
+      existing.pairKey = pairKey
+      existing.from = currentUser._id
+      existing.to = targetUser._id
+      existing.status = "pending"
+      existing.message = typeof message === "string" ? message.trim() : undefined
+      await existing.save()
+      return NextResponse.json(existing, { status: 200 })
+    }
     return NextResponse.json(
       { error: "Connection already exists", status: existing.status },
       { status: 409 }
@@ -99,13 +124,18 @@ export async function POST(req: Request) {
   }
 
   const connection = await Connection.create({
+    pairKey,
     from: currentUser._id,
     to: toUserId,
     status: "pending",
+    ...(message ? { message: message.trim() } : {}),
   })
 
   return NextResponse.json(connection, { status: 201 })
   } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === 11000) {
+      return NextResponse.json({ error: "A request for this developer already exists" }, { status: 409 })
+    }
     console.error("POST /api/connections failed")
     return dbErrorResponse(error)
   }

@@ -5,9 +5,11 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import Navbar from "@/components/Navbar"
-import { GLOBAL_STYLES, LANG_COLORS } from "@/lib/ui"
+import { GLOBAL_STYLES } from "@/lib/ui"
 import ErrorState from "@/components/ErrorState"
 import { loadCurrentUser, readJsonResponse } from "@/lib/clientApi"
+import StatCard from "@/components/StatCard"
+import LanguageTag from "@/components/LanguageTag"
 
 interface UserData {
   username: string
@@ -37,6 +39,8 @@ export default function Dashboard() {
   const [user, setUser] = useState<UserData | null>(null)
   const [matches, setMatches] = useState<MatchUser[]>([])
   const [connectionCount, setConnectionCount] = useState(0)
+  const [pendingCount, setPendingCount] = useState(0)
+  const [highMatchCount, setHighMatchCount] = useState(0)
   const [lookingFor, setLookingFor] = useState("")
   const [dbError, setDbError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -59,21 +63,17 @@ export default function Dashboard() {
         })
 
       fetch("/api/users")
-        .then(readJsonResponse)
+        .then((response) => readJsonResponse<{ users: MatchUser[]; highMatchCount: number }>(response))
         .then((data) => {
-          if (Array.isArray(data)) setMatches(data.slice(0, 5))
+          setMatches(data.users.slice(0, 3))
+          setHighMatchCount(data.highMatchCount)
         })
 
       fetch("/api/connections")
         .then(readJsonResponse)
-        .then((data) => {
-          if (Array.isArray(data)) {
-            const count = data.filter(
-              (c: { status: string }) =>
-                c.status === "accepted" || c.status === "pending"
-            ).length
-            setConnectionCount(count)
-          }
+        .then((data: { accepted?: unknown[]; incoming?: unknown[] }) => {
+          setConnectionCount(data.accepted?.length || 0)
+          setPendingCount(data.incoming?.length || 0)
         })
     }
   }, [session])
@@ -85,8 +85,8 @@ export default function Dashboard() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ lookingFor: value }),
     })
-    const refreshed = await fetch("/api/users").then(readJsonResponse)
-    if (Array.isArray(refreshed)) setMatches(refreshed.slice(0, 5))
+    const refreshed = await fetch("/api/users").then((response) => readJsonResponse<{ users: MatchUser[] }>(response))
+    setMatches(refreshed.users.slice(0, 3))
   }
 
   if (status === "loading") {
@@ -318,25 +318,7 @@ export default function Dashboard() {
               Top languages
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-              {user.topLanguages?.map((lang, i) => {
-                const c = LANG_COLORS[i % LANG_COLORS.length]
-                return (
-                  <span
-                    key={lang}
-                    style={{
-                      fontSize: "11px",
-                      padding: "4px 10px",
-                      borderRadius: "20px",
-                      fontWeight: 600,
-                      background: c.bg,
-                      color: c.color,
-                      border: `1px solid ${c.border}`,
-                    }}
-                  >
-                    {lang}
-                  </span>
-                )
-              })}
+              {user.topLanguages?.map((lang, i) => <LanguageTag key={lang} language={lang} index={i} />)}
             </div>
           </div>
 
@@ -437,34 +419,10 @@ export default function Dashboard() {
             }}
           >
             {[
-              { label: "Profile views", value: "—" },
-              { label: "Matches found", value: matches.length || "—" },
-              { label: "Connections", value: connectionCount || "—" },
-            ].map((stat) => (
-              <div
-                key={stat.label}
-                style={{
-                  background: "#0d1120",
-                  border: "1px solid #1e2d47",
-                  borderRadius: "12px",
-                  padding: "16px",
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: "24px",
-                    fontWeight: 700,
-                    color: "#a3ff47",
-                    marginBottom: "4px",
-                  }}
-                >
-                  {stat.value}
-                </div>
-                <div style={{ fontSize: "12px", color: "#5a6a8a" }}>
-                  {stat.label}
-                </div>
-              </div>
-            ))}
+              { label: "Strong matches", value: highMatchCount },
+              { label: "Pending requests", value: pendingCount },
+              { label: "Connections", value: connectionCount },
+            ].map((stat) => <StatCard key={stat.label} label={stat.label} value={stat.value} />)}
           </div>
 
           {matches.length > 0 && (
@@ -497,11 +455,12 @@ export default function Dashboard() {
               <div
                 style={{
                   display: "flex",
-                  flexDirection: "column",
+                  flexDirection: "row",
+                  flexWrap: "wrap",
                   gap: "10px",
                 }}
               >
-                {matches.map((match, i) => (
+                {matches.slice(0, 3).map((match, i) => (
                   <div
                     key={match._id}
                     className="card-hover"
@@ -510,6 +469,7 @@ export default function Dashboard() {
                       border: "1px solid #1e2d47",
                       borderRadius: "12px",
                       padding: "14px 16px",
+                      flex: "1 1 250px",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
@@ -565,24 +525,7 @@ export default function Dashboard() {
                             marginTop: "4px",
                           }}
                         >
-                          {match.topLanguages?.slice(0, 3).map((lang, j) => {
-                            const c = LANG_COLORS[j % LANG_COLORS.length]
-                            return (
-                              <span
-                                key={lang}
-                                style={{
-                                  fontSize: "10px",
-                                  padding: "2px 8px",
-                                  borderRadius: "20px",
-                                  background: c.bg,
-                                  color: c.color,
-                                  border: `1px solid ${c.border}`,
-                                }}
-                              >
-                                {lang}
-                              </span>
-                            )
-                          })}
+                          {match.topLanguages?.slice(0, 3).map((lang, j) => <LanguageTag key={lang} language={lang} index={j} />)}
                         </div>
                       </div>
                     </div>

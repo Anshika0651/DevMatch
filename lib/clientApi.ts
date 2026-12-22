@@ -17,11 +17,12 @@ export async function loadCurrentUser<T = Record<string, unknown>>() {
   return readJsonResponse<T>(response)
 }
 
-export async function loadDevelopers<T>() {
-  let response = await fetch("/api/users")
+export async function loadDevelopers<T>(search = "") {
+  const endpoint = `/api/users${search}`
+  let response = await fetch(endpoint)
   if (response.status === 404) {
     await readJsonResponse(await fetch("/api/user/sync", { method: "POST" }))
-    response = await fetch("/api/users")
+    response = await fetch(endpoint)
   }
   return readJsonResponse<T>(response)
 }
