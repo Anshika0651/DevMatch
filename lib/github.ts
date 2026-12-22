@@ -20,6 +20,19 @@ interface GitHubRepo {
   fork: boolean
 }
 
+async function fetchReadme(username: string, repo: string, accessToken: string): Promise<string> {
+  try {
+    const response = await fetch(`https://api.github.com/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo)}/readme`, {
+      headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/vnd.github.raw+json" },
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (!response.ok) return ""
+    return (await response.text()).slice(0, 1800)
+  } catch {
+    return ""
+  }
+}
+
 async function githubJson<T>(url: string, accessToken: string): Promise<T> {
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/vnd.github+json" },
@@ -47,12 +60,15 @@ export async function fetchGitHubProfile(username: string, accessToken: string) 
   const languageCounts: Record<string, number> = {}
   for (const repo of repos) if (repo.language) languageCounts[repo.language] = (languageCounts[repo.language] || 0) + 1
   const topLanguages = Object.entries(languageCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([language]) => language)
-  const topRepos = [...repos].filter((repo) => !repo.fork).sort((a, b) => b.stargazers_count - a.stargazers_count).slice(0, 5).map((repo) => ({
+  const selectedRepos = [...repos].filter((repo) => !repo.fork).sort((a, b) => b.stargazers_count - a.stargazers_count).slice(0, 5)
+  const readmes = await Promise.allSettled(selectedRepos.map((repo) => fetchReadme(profile.login, repo.name, accessToken)))
+  const topRepos = selectedRepos.map((repo, index) => ({
     name: repo.name,
     description: repo.description || "",
     stars: repo.stargazers_count || 0,
     language: repo.language || "",
     url: repo.html_url,
+    readmeExcerpt: readmes[index].status === "fulfilled" ? readmes[index].value : "",
   }))
   const pushDates = repos.map((repo) => repo.pushed_at ? new Date(repo.pushed_at).getTime() : 0).filter(Number.isFinite)
   return {

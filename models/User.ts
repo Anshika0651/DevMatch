@@ -14,6 +14,9 @@ const UserSchema = new mongoose.Schema({
   preferredRoles: { type: [String], default: [] },
   availability: String,
   timezone: String,
+  embedding: { type: [Number], select: false },
+  embeddingHash: String,
+  embeddingUpdatedAt: Date,
   githubUrl: String,
   topRepos: [{
     name: String,
@@ -21,6 +24,7 @@ const UserSchema = new mongoose.Schema({
     stars: Number,
     language: String,
     url: String,
+    readmeExcerpt: String,
   }],
   totalStars: { type: Number, default: 0 },
   lastPushDate: Date,
