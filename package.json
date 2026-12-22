@@ -8,14 +8,16 @@
     "start": "next start",
     "lint": "eslint",
     "seed": "node --experimental-strip-types scripts/seed.ts",
-    "seed:clear": "node --experimental-strip-types scripts/seed.ts --clear"
+    "seed:clear": "node --experimental-strip-types scripts/seed.ts --clear",
+    "test:ai": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test lib/ai/similarity.test.mts"
   },
   "dependencies": {
     "mongoose": "^9.4.1",
     "next": "16.2.3",
     "next-auth": "^4.24.15",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -25,6 +27,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.3",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.4"
   }
 }

@@ -15,8 +15,16 @@ const UserSchema = new mongoose.Schema({
   availability: String,
   timezone: String,
   embedding: { type: [Number], select: false },
-  embeddingHash: String,
+  embeddingModel: String,
+  contentHash: String,
   embeddingUpdatedAt: Date,
+  aiSkills: {
+    domains: { type: [String], default: [] },
+    projectTypes: { type: [String], default: [] },
+    seniority: { type: String, enum: ["beginner", "intermediate", "advanced"], default: "beginner" },
+  },
+  aiSkillsContentHash: String,
+  aiSkillsUpdatedAt: Date,
   githubUrl: String,
   topRepos: [{
     name: String,

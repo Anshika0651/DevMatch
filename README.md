@@ -8,6 +8,8 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 Sign in with GitHub to sync your developer profile. MongoDB and GitHub OAuth credentials are required at runtime; the production build does not connect to MongoDB.
 
+To enable AI matching, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` in `.env.local`. The optional `EMBEDDING_MODEL`, `LLM_MODEL`, `MATCH_RULE_WEIGHT`, and `MATCH_INTEREST_WEIGHT` values have working defaults documented in `.env.example`. Without an API key, matching and browse results use the rule-based score.
+
 ### Demo developers
 
 With Node.js 22.6 or newer and `MONGODB_URI` set in `.env.local`, run `npm run seed` to idempotently add 20 demo developers to the `devMatch` database. Run `npm run seed:clear` to remove only those seeded profiles.

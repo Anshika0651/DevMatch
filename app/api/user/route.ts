@@ -4,6 +4,10 @@ import { connectDB } from "@/lib/mongodb"
 import User from "@/models/User"
 import { dbErrorResponse } from "@/lib/dbError"
 import { NextResponse } from "next/server"
+import { createEmbeddingUpdate, buildProfileDocument, profileContentHash } from "@/lib/ai/profile"
+import { getAIProvider } from "@/lib/ai/provider"
+import { allowAIRequest } from "@/lib/ai/rateLimit"
+import { extractAISkills } from "@/lib/ai/skills"
 
 export async function GET() {
   try {
@@ -87,6 +91,21 @@ export async function PATCH(req: Request) {
   )
 
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 })
+  try {
+    const provider = getAIProvider()
+    if (provider.available && await allowAIRequest(user._id, "profile")) {
+      const fullUser = await User.findById(user._id).select("+embedding")
+      if (fullUser) {
+        const embeddingUpdate = await createEmbeddingUpdate(fullUser)
+        const contentHash = profileContentHash(fullUser)
+        const aiSkills = fullUser.aiSkillsContentHash === contentHash ? null : await extractAISkills(buildProfileDocument(fullUser), provider)
+        const $set = { ...(embeddingUpdate || {}), ...(aiSkills ? { aiSkills, aiSkillsContentHash: contentHash, aiSkillsUpdatedAt: new Date() } : {}) }
+        if (Object.keys($set).length) await User.updateOne({ _id: user._id }, { $set })
+      }
+    }
+  } catch {
+    console.error("Profile preference saved; embedding refresh failed")
+  }
   return NextResponse.json(user)
   } catch (error) {
     console.error("PATCH /api/user failed")

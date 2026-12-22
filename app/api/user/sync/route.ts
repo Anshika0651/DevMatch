@@ -6,6 +6,10 @@ import User from "@/models/User"
 import { fetchGitHubProfile } from "@/lib/github"
 import { dbErrorResponse } from "@/lib/dbError"
 import { NextResponse } from "next/server"
+import { createEmbeddingUpdate, buildProfileDocument, profileContentHash } from "@/lib/ai/profile"
+import { getAIProvider } from "@/lib/ai/provider"
+import { allowAIRequest } from "@/lib/ai/rateLimit"
+import { extractAISkills } from "@/lib/ai/skills"
 
 export async function POST(req: Request) {
   try {
@@ -38,13 +42,28 @@ export async function POST(req: Request) {
     const update = reposSyncOk
       ? profileData
       : Object.fromEntries(Object.entries(profileData).filter(([key]) => !["topLanguages", "topRepos", "totalStars", "lastPushDate"].includes(key)))
-    await User.findOneAndUpdate(
+    const syncedUser = await User.findOneAndUpdate(
       { githubId: data.githubId },
       { ...update, lastActive: new Date() },
       { upsert: true, returnDocument: "after" }
     )
 
-    return NextResponse.json({ success: true })
+    if (syncedUser) {
+      try {
+        const provider = getAIProvider()
+        const contentHash = profileContentHash(syncedUser)
+        if (provider.available && await allowAIRequest(syncedUser._id, "sync")) {
+          const embeddingUpdate = await createEmbeddingUpdate(syncedUser)
+          const aiSkills = syncedUser.aiSkillsContentHash === contentHash ? null : await extractAISkills(buildProfileDocument(syncedUser), provider)
+          const $set = { ...(embeddingUpdate || {}), ...(aiSkills ? { aiSkills, aiSkillsContentHash: contentHash, aiSkillsUpdatedAt: new Date() } : {}) }
+          if (Object.keys($set).length) await User.updateOne({ _id: syncedUser._id }, { $set })
+        }
+      } catch {
+        console.error("Profile embedding update failed; GitHub sync completed without an AI vector")
+      }
+    }
+
+    return NextResponse.json({ success: true, aiStatus: getAIProvider().available ? "ready" : "disabled" })
   } catch (error) {
     console.error("POST /api/user/sync failed")
     if (error instanceof Error && (error.message.startsWith("GitHub API") || error.message.startsWith("GitHub profile"))) {

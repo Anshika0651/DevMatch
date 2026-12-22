@@ -6,6 +6,7 @@ loadEnvConfig(process.cwd())
 const User = mongoose.models.User || mongoose.model("User", new mongoose.Schema({
   githubId: { type: String, required: true, unique: true }, username: String, name: String, avatar: String,
   bio: String, location: String, topLanguages: [String], skills: [String], lookingFor: String, goals: String,
+  topRepos: [{ name: String, description: String, stars: Number, language: String, url: String, readmeExcerpt: String }],
   githubUrl: String, followers: Number, publicRepos: Number, lastActive: Date,
   isSeed: { type: Boolean, default: false, index: true }, createdAt: { type: Date, default: Date.now },
 }))
@@ -33,6 +34,15 @@ const developers = [
   ["Elena Fischer", "Accessibility-focused web developer and design systems contributor.", "Vienna, Austria", ["TypeScript", "Svelte", "CSS"], "open-source"],
 ] as const
 
+// Synthetic repository examples give seeded profiles varied, clearly fictional project evidence.
+const syntheticProjects = [
+  { name: "rag-notes", description: "RAG chatbot with FastAPI, embeddings, and source citations.", readmeExcerpt: "Synthetic demo: ingest Markdown notes, index chunks, and answer questions with citations." },
+  { name: "react-metrics", description: "Accessible React dashboard for live product analytics.", readmeExcerpt: "Synthetic demo: typed chart widgets, responsive layouts, and a reusable component system." },
+  { name: "rust-workbench", description: "Rust CLI for validating and transforming local project data.", readmeExcerpt: "Synthetic demo: subcommands, streaming input, structured errors, and fast local processing." },
+  { name: "flutter-fieldbook", description: "Flutter mobile app for offline field notes and team sync.", readmeExcerpt: "Synthetic demo: cross-platform screens, local-first storage, and background sync." },
+  { name: "stream-pipeline", description: "Data pipeline for cleaning event streams and publishing metrics.", readmeExcerpt: "Synthetic demo: scheduled ingestion, schema checks, warehouse transforms, and monitoring." },
+] as const
+
 async function main() {
   const uri = process.env.MONGODB_URI
   if (!uri) throw new Error("MONGODB_URI is required to seed developers.")
@@ -53,6 +63,10 @@ async function main() {
           update: { $set: {
             githubId, username, name, bio, location, topLanguages, skills: topLanguages,
             lookingFor, goals: `Looking for a ${lookingFor} collaborator.`,
+            topRepos: [0, 1].map((offset) => {
+              const project = syntheticProjects[(index + offset) % syntheticProjects.length]
+              return { ...project, stars: (index * 13 + offset * 7) % 85, language: topLanguages[offset % topLanguages.length], url: `https://github.com/${username}/${project.name}` }
+            }),
             avatar: `https://avatars.githubusercontent.com/u/${100000 + index}?v=4`,
             githubUrl: `https://github.com/${username}`, followers: 25 + (index * 37) % 1200,
             publicRepos: 8 + (index * 7) % 90,
