@@ -6,6 +6,7 @@ import Connection from "@/models/Connection"
 import { dbErrorResponse } from "@/lib/dbError"
 import { NextResponse } from "next/server"
 import mongoose from "mongoose"
+import Notification from "@/models/Notification"
 
 export async function GET() {
   try {
@@ -115,6 +116,7 @@ export async function POST(req: Request) {
       existing.status = "pending"
       existing.message = typeof message === "string" ? message.trim() : undefined
       await existing.save()
+      await Notification.create({ user: targetUser._id, actor: currentUser._id, type: "request", connection: existing._id, text: `${currentUser.name || currentUser.username} sent you a connection request` }).catch(() => console.error("Connection request notification failed"))
       return NextResponse.json(existing, { status: 200 })
     }
     return NextResponse.json(
@@ -130,6 +132,7 @@ export async function POST(req: Request) {
     status: "pending",
     ...(message ? { message: message.trim() } : {}),
   })
+  await Notification.create({ user: targetUser._id, actor: currentUser._id, type: "request", connection: connection._id, text: `${currentUser.name || currentUser.username} sent you a connection request` }).catch(() => console.error("Connection request notification failed"))
 
   return NextResponse.json(connection, { status: 201 })
   } catch (error) {

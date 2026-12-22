@@ -42,15 +42,39 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Request body must be an object" }, { status: 400 })
   }
   const input = body as Record<string, unknown>
-  const allowed = ["lookingFor", "goals"] as const
-  const update: Record<string, string> = {}
-  for (const field of allowed) {
+  const update: Record<string, unknown> = {}
+  for (const field of ["lookingFor", "goals"] as const) {
     if (field in input) {
       if (typeof input[field] !== "string" || input[field].length > 500) {
         return NextResponse.json({ error: `Invalid ${field}` }, { status: 400 })
       }
       update[field] = input[field] as string
     }
+  }
+  if ("preferredRoles" in input) {
+    const roles = input.preferredRoles
+    if (!Array.isArray(roles) || roles.length > 10 || roles.some((role) => typeof role !== "string" || role.length > 50)) {
+      return NextResponse.json({ error: "preferredRoles must be a list of up to 10 role names" }, { status: 400 })
+    }
+    update.preferredRoles = [...new Set(roles.map((role: string) => role.trim()).filter(Boolean))]
+  }
+  if ("availability" in input) {
+    const values = ["flexible", "full-time", "part-time", "weekends", "not-sure"]
+    if (typeof input.availability !== "string" || !values.includes(input.availability)) {
+      return NextResponse.json({ error: "Invalid availability" }, { status: 400 })
+    }
+    update.availability = input.availability
+  }
+  if ("timezone" in input) {
+    const timezone = input.timezone
+    if (typeof timezone !== "string" || timezone.length > 80) {
+      return NextResponse.json({ error: "Invalid timezone" }, { status: 400 })
+    }
+    if (timezone) {
+      try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format() }
+      catch { return NextResponse.json({ error: "Use a valid IANA timezone, such as Europe/Paris" }, { status: 400 }) }
+    }
+    update.timezone = timezone
   }
   if (Object.keys(update).length === 0) {
     return NextResponse.json({ error: "No supported fields provided" }, { status: 400 })

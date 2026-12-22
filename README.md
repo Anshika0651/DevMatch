@@ -12,6 +12,13 @@ Sign in with GitHub to sync your developer profile. MongoDB and GitHub OAuth cre
 
 With Node.js 22.6 or newer and `MONGODB_URI` set in `.env.local`, run `npm run seed` to idempotently add 20 demo developers to the `devMatch` database. Run `npm run seed:clear` to remove only those seeded profiles.
 
+### Phase 2 features
+
+- Accepted connections can message each other from `/messages`; conversations refresh every few seconds.
+- Create an open team at `/hackathons`, list required skills, and invite ranked developers with a connection request.
+- The navbar shows unread connection and message notifications.
+- The dashboard profile editor stores goals, preferred roles, availability, and an IANA timezone. Timezone overlap adds a small matching bonus.
+
 ## Getting Started
 
 First, run the development server:

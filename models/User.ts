@@ -11,6 +11,9 @@ const UserSchema = new mongoose.Schema({
   topLanguages: [String],
   lookingFor: String,
   goals: String,
+  preferredRoles: { type: [String], default: [] },
+  availability: String,
+  timezone: String,
   githubUrl: String,
   topRepos: [{
     name: String,

@@ -22,7 +22,8 @@ export async function GET(_request: Request, context: RouteContext<"/api/users/[
     return NextResponse.json({
       username: developer.username, name: developer.name, avatar: developer.avatar, bio: developer.bio,
       location: developer.location, topLanguages: developer.topLanguages || [], lookingFor: developer.lookingFor,
-      githubUrl: developer.githubUrl, topRepos: developer.topRepos || [], followers: developer.followers,
+      goals: developer.goals, preferredRoles: developer.preferredRoles || [], availability: developer.availability,
+      timezone: developer.timezone, githubUrl: developer.githubUrl, topRepos: developer.topRepos || [], followers: developer.followers,
       publicRepos: developer.publicRepos, compatibility,
     })
   } catch (error) {

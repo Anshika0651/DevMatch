@@ -21,6 +21,10 @@ interface UserData {
   lookingFor?: string
   publicRepos: number
   followers: number
+  goals?: string
+  preferredRoles?: string[]
+  availability?: string
+  timezone?: string
 }
 
 interface MatchUser {
@@ -42,6 +46,12 @@ export default function Dashboard() {
   const [pendingCount, setPendingCount] = useState(0)
   const [highMatchCount, setHighMatchCount] = useState(0)
   const [lookingFor, setLookingFor] = useState("")
+  const [goals, setGoals] = useState("")
+  const [preferredRoles, setPreferredRoles] = useState<string[]>([])
+  const [availability, setAvailability] = useState("flexible")
+  const [timezone, setTimezone] = useState("")
+  const [profileSaving, setProfileSaving] = useState(false)
+  const [profileMessage, setProfileMessage] = useState("")
   const [dbError, setDbError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -55,6 +65,10 @@ export default function Dashboard() {
         .then((data) => {
           setUser(data)
           setLookingFor(data.lookingFor || "")
+          setGoals(data.goals || "")
+          setPreferredRoles(data.preferredRoles || [])
+          setAvailability(data.availability || "flexible")
+          setTimezone(data.timezone || "")
         })
         .catch((error: unknown) => {
           const message = error instanceof Error ? error.message : "Could not load your profile."
@@ -87,6 +101,21 @@ export default function Dashboard() {
     })
     const refreshed = await fetch("/api/users").then((response) => readJsonResponse<{ users: MatchUser[] }>(response))
     setMatches(refreshed.users.slice(0, 3))
+  }
+
+  const saveProfilePreferences = async () => {
+    setProfileSaving(true)
+    setProfileMessage("")
+    try {
+      const data = await readJsonResponse<UserData>(await fetch("/api/user", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ goals, preferredRoles, availability, timezone }),
+      }))
+      setUser(data)
+      setProfileMessage("Preferences saved")
+    } catch (error) {
+      setProfileMessage(error instanceof Error ? error.message : "Could not save preferences")
+    } finally { setProfileSaving(false) }
   }
 
   if (status === "loading") {
@@ -370,6 +399,16 @@ export default function Dashboard() {
                 </button>
               ))}
             </div>
+          </div>
+          <div style={{ background: "#111827", border: "1px solid #1e2d47", borderRadius: 12, padding: 14 }}>
+            <p style={{ color: "#fff", fontSize: 12, fontWeight: 700, marginBottom: 9 }}>Collaboration profile</p>
+            <textarea value={goals} onChange={(event) => setGoals(event.target.value)} maxLength={500} placeholder="What would you like to build?" style={{ width: "100%", minHeight: 56, resize: "vertical", boxSizing: "border-box", border: "1px solid #1e2d47", borderRadius: 8, padding: 8, background: "#0d1120", color: "#fff", fontSize: 11 }} />
+            <p style={{ color: "#5a6a8a", fontSize: 10, margin: "10px 0 6px" }}>Preferred roles</p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>{["Frontend", "Backend", "ML", "Mobile", "DevOps", "Data", "Design"].map((role) => { const selected = preferredRoles.includes(role); return <button key={role} onClick={() => setPreferredRoles((current) => selected ? current.filter((item) => item !== role) : [...current, role])} style={{ background: selected ? "#0d2b1a" : "transparent", color: selected ? "#a3ff47" : "#6b7a99", border: `1px solid ${selected ? "#1a4a2a" : "#1e2d47"}`, borderRadius: 999, padding: "5px 8px", fontSize: 9, cursor: "pointer" }}>{role}</button> })}</div>
+            <label style={{ display: "block", color: "#5a6a8a", fontSize: 10, marginTop: 10 }}>Availability<select value={availability} onChange={(event) => setAvailability(event.target.value)} style={{ display: "block", width: "100%", marginTop: 4, padding: 7, color: "#fff", background: "#0d1120", border: "1px solid #1e2d47", borderRadius: 7 }}><option value="flexible">Flexible</option><option value="full-time">Full-time</option><option value="part-time">Part-time</option><option value="weekends">Weekends</option><option value="not-sure">Not sure yet</option></select></label>
+            <label style={{ display: "block", color: "#5a6a8a", fontSize: 10, marginTop: 9 }}>Timezone (IANA)<input value={timezone} onChange={(event) => setTimezone(event.target.value)} placeholder="America/Los_Angeles" style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 4, padding: 7, color: "#fff", background: "#0d1120", border: "1px solid #1e2d47", borderRadius: 7, fontSize: 11 }} /></label>
+            <button onClick={() => void saveProfilePreferences()} disabled={profileSaving} style={{ width: "100%", marginTop: 10, padding: "8px 10px", background: "#a3ff47", color: "#0f1117", border: 0, borderRadius: 999, fontSize: 11, fontWeight: 700, cursor: "pointer" }}>{profileSaving ? "Saving…" : "Save profile"}</button>
+            {profileMessage && <p style={{ color: profileMessage === "Preferences saved" ? "#a3ff47" : "#ff8c42", fontSize: 10, marginTop: 7 }}>{profileMessage}</p>}
           </div>
         </aside>
 
