@@ -1,4 +1,7 @@
-import mongoose from "mongoose"
+const mongoose = require("mongoose") as typeof import("mongoose")
+const { loadEnvConfig } = require("@next/env") as typeof import("@next/env")
+
+loadEnvConfig(process.cwd())
 
 const User = mongoose.models.User || mongoose.model("User", new mongoose.Schema({
   githubId: { type: String, required: true, unique: true }, username: String, name: String, avatar: String,
@@ -67,7 +70,11 @@ async function main() {
 }
 
 main().catch(async () => {
-  console.error("Seed failed. Check MONGODB_URI and database access; details are omitted to protect credentials.")
+  if (!process.env.MONGODB_URI) {
+    console.error("Seed failed: MONGODB_URI is missing. Add it to .env.local or the process environment.")
+  } else {
+    console.error("Seed failed to connect to MongoDB. Confirm the URI targets devMatch and the cluster allows this connection; details are omitted to protect credentials.")
+  }
   await mongoose.disconnect().catch(() => undefined)
   process.exitCode = 1
 })
